@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getExpenses, getTags } from '../services/api';
-import type { Expense, Tag } from '../types';
+import { getExpenses } from '../services/api';
+import type { Expense } from '../types';
 import { useNavigate } from 'react-router-dom';
-import { TrendingUp, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
@@ -12,7 +12,6 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -21,17 +20,14 @@ export default function DashboardPage() {
 
   const loadData = async () => {
     try {
-      const [expRes, tagRes] = await Promise.all([getExpenses(), getTags()]);
+      const [expRes] = await Promise.all([getExpenses()]);
       setExpenses(expRes.data);
-      setTags(tagRes.data);
     } catch (err: any) {
       toast.error(err.message);
     } finally {
       setLoading(false);
     }
   };
-
-  const totalSpent = expenses.reduce((sum, e) => sum + parseFloat(e.amount), 0);
 
   const now = new Date();
   const currentMonth = now.getMonth();

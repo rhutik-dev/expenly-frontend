@@ -2,10 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getUserProfile } from '../services/api';
 import {
-  User,
-  Mail,
-  Calendar,
-  Shield,
   LogOut,
   ChevronRight,
   Bell,

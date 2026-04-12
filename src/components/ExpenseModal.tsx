@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
 import type { Expense, Tag } from '../types';
 
 interface ExpenseModalProps {
