@@ -1,0 +1,120 @@
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5000/api';
+
+function getToken(): string | null {
+  return localStorage.getItem('token');
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function handleResponse<T>(res: Response): Promise<T> {
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || 'Something went wrong');
+  }
+  return data;
+}
+
+// Auth
+export async function signup(name: string, email: string, password: string) {
+  const res = await fetch(`${API_BASE}/users/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  });
+  return handleResponse<{ success: boolean; message: string; data: any; token: string }>(res);
+}
+
+export async function signin(email: string, password: string) {
+  const res = await fetch(`${API_BASE}/users/signin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  return handleResponse<{ success: boolean; message: string; data: any; token: string }>(res);
+}
+
+// User
+export async function getUserProfile(id: string) {
+  const res = await fetch(`${API_BASE}/users/${id}`, {
+    headers: authHeaders(),
+  });
+  return handleResponse<{ success: boolean; data: any }>(res);
+}
+
+// Expenses
+export async function getExpenses() {
+  const res = await fetch(`${API_BASE}/expenses`, {
+    headers: authHeaders(),
+  });
+  return handleResponse<{ success: boolean; data: any[] }>(res);
+}
+
+export async function addExpense(expense: {
+  title: string;
+  amount: number;
+  currency: string;
+  notes?: string;
+  expenseDate: string;
+  tagId?: string;
+}) {
+  const res = await fetch(`${API_BASE}/expenses`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(expense),
+  });
+  return handleResponse<{ success: boolean; data: any }>(res);
+}
+
+export async function updateExpense(
+  id: string,
+  expense: Partial<{
+    title: string;
+    amount: number;
+    currency: string;
+    notes: string;
+    expenseDate: string;
+    tagId: string;
+  }>
+) {
+  const res = await fetch(`${API_BASE}/expenses/${id}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(expense),
+  });
+  return handleResponse<{ success: boolean; data: any }>(res);
+}
+
+export async function deleteExpense(id: string) {
+  const res = await fetch(`${API_BASE}/expenses/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  return handleResponse<{ success: boolean; message: string }>(res);
+}
+
+// Tags
+export async function getTags() {
+  const res = await fetch(`${API_BASE}/tags`, {
+    headers: authHeaders(),
+  });
+  return handleResponse<{ success: boolean; data: any[] }>(res);
+}
+
+// Chatbot
+export async function sendChatMessage(
+  message: string,
+  conversationHistory: { role: string; content: string }[]
+) {
+  const res = await fetch(`${API_BASE}/chatbot/chat`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ message, conversationHistory }),
+  });
+  return handleResponse<{ success: boolean; data: { message: string; timestamp: string } }>(res);
+}
