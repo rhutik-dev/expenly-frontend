@@ -1,24 +1,33 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getUserProfile } from '../services/api';
+import {
+  getUserProfile,
+  getExpenses,
+  updateUserProfile,
+  changePassword,
+} from '../services/api';
 import {
   LogOut,
   ChevronRight,
   Bell,
   DollarSign,
   Lock,
+  Pencil,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { getExpenses } from '../services/api';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
+import EditProfileModal from '../components/EditProfileModal';
+import ChangePasswordModal from '../components/ChangePasswordModal';
 
 export default function ProfilePage() {
   const { user, logout, updateUser, isLoading } = useAuth();
   const navigate = useNavigate();
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -55,6 +64,31 @@ export default function ProfilePage() {
     logout();
     navigate('/login');
     toast.success('Logged out successfully');
+  };
+
+  const handleUpdateProfile = async (data: { name: string; email: string }) => {
+    if (!user) return;
+    try {
+      const res = await updateUserProfile(user.id, data);
+      updateUser({ ...user, ...res.data });
+      toast.success('Profile updated');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update profile');
+      throw err;
+    }
+  };
+
+  const handleChangePassword = async (data: {
+    currentPassword: string;
+    newPassword: string;
+  }) => {
+    try {
+      await changePassword(data);
+      toast.success('Password changed');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to change password');
+      throw err;
+    }
   };
 
   const formatCurrency = (amount: number) =>
@@ -129,6 +163,28 @@ export default function ProfilePage() {
         <h2 className="profile-name">{user?.name}</h2>
         <p className="profile-email">{user?.email}</p>
         <span className="profile-badge">{user?.role}</span>
+        <button
+          type="button"
+          className="edit-profile-btn"
+          onClick={() => setEditOpen(true)}
+          id="edit-profile-btn"
+          style={{
+            marginTop: 16,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 16px',
+            borderRadius: 8,
+            border: '1px solid var(--border, #e5e7eb)',
+            background: 'transparent',
+            color: 'inherit',
+            cursor: 'pointer',
+            fontSize: 14,
+          }}
+        >
+          <Pencil size={14} />
+          Edit Profile
+        </button>
       </div>
 
       {/* Stats */}
@@ -154,7 +210,17 @@ export default function ProfilePage() {
           <span className="settings-value">INR</span>
           <ChevronRight size={18} className="settings-chevron" />
         </div>
-        <div className="settings-item">
+        <div
+          className="settings-item"
+          role="button"
+          tabIndex={0}
+          onClick={() => setPasswordOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') setPasswordOpen(true);
+          }}
+          style={{ cursor: 'pointer' }}
+          id="change-password-btn"
+        >
           <div className="settings-icon">
             <Lock size={20} />
           </div>
@@ -172,6 +238,20 @@ export default function ProfilePage() {
       <div className="profile-meta">
         <p>Member since {user?.createdAt ? formatDate(user.createdAt) : '—'}</p>
       </div>
+
+      <EditProfileModal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        onSave={handleUpdateProfile}
+        initialName={user?.name || ''}
+        initialEmail={user?.email || ''}
+      />
+
+      <ChangePasswordModal
+        isOpen={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+        onSave={handleChangePassword}
+      />
     </div>
   );
 }
