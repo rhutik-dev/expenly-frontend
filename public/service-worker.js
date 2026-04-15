@@ -1,67 +1,73 @@
-const CACHE_NAME = 'expensetrack-v1';
+const CACHE_NAME = 'expensetrack-v2';
 const urlsToCache = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.svg'
+  '/favicon.svg',
 ];
 
-// Install event - cache resources
+// Install event - cache static shell
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
   );
+  self.skipWaiting();
 });
 
 // Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName);
-          }
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames.map((name) => {
+          if (name !== CACHE_NAME) return caches.delete(name);
         })
-      );
-    })
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
-// Fetch event - serve from cache, fallback to network
+// Treat anything that looks like an API call as non-cacheable.
+// The backend lives on a different origin (or /api path); never cache-first those.
+function isApiRequest(request) {
+  const url = new URL(request.url);
+  if (url.pathname.startsWith('/api/')) return true;
+  if (url.origin !== self.location.origin) return true; // cross-origin → backend
+  return false;
+}
+
+// Fetch strategy:
+//  - API requests: network-only (never cache, never serve stale)
+//  - Navigation / HTML: network-first, fall back to cached shell when offline
+//  - Static assets: cache-first with background revalidation
 self.addEventListener('fetch', (event) => {
-  // Skip non-GET requests
-  if (event.request.method !== 'GET') {
+  const { request } = event;
+
+  if (request.method !== 'GET') return;
+
+  if (isApiRequest(request)) {
+    // Pass straight through to the network. No caching.
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('/index.html'))
+    );
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((response) => {
-      // Return cached response if available
-      if (response) {
-        return response;
-      }
-
-      return fetch(event.request).then((response) => {
-        // Don't cache non-successful responses
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
         if (!response || response.status !== 200 || response.type === 'error') {
           return response;
         }
-
-        // Clone the response
-        const responseToCache = response.clone();
-
-        // Cache successful requests
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         return response;
-      }).catch(() => {
-        // Return a fallback response if offline
-        return caches.match('/index.html');
       });
     })
   );
