@@ -47,6 +47,30 @@ export async function getUserProfile(id: string) {
   return handleResponse<{ success: boolean; data: any }>(res);
 }
 
+export async function updateUserProfile(
+  id: string,
+  payload: { name?: string; email?: string }
+) {
+  const res = await fetch(`${API_BASE}/users/${id}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<{ success: boolean; message: string; data: any }>(res);
+}
+
+export async function changePassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  const res = await fetch(`${API_BASE}/users/change-password`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<{ success: boolean; message: string }>(res);
+}
+
 // Expenses
 export async function getExpenses() {
   const res = await fetch(`${API_BASE}/expenses`, {
