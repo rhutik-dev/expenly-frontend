@@ -13,6 +13,12 @@ function authHeaders(): Record<string, string> {
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
+  if (res.status === 401 && getToken()) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    throw new Error('Session expired. Please sign in again.');
+  }
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.message || 'Something went wrong');
