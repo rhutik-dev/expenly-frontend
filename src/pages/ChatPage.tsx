@@ -4,8 +4,7 @@ import { Send, Bot, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
-import { ChatSocket } from '../services/chatSocket';
-import { useAuth } from '../context/AuthContext';
+import { streamChatMessage } from '../services/api';
 
 // Simple markdown parser for chat messages
 function parseMarkdown(text: string): (string | React.ReactNode)[] | string {
@@ -41,7 +40,6 @@ function parseMarkdown(text: string): (string | React.ReactNode)[] | string {
 }
 
 export default function ChatPage() {
-  const { token } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
@@ -50,61 +48,32 @@ export default function ChatPage() {
     },
   ]);
   const [input, setInput] = useState('');
-  const [connecting, setConnecting] = useState(true);
   const [streaming, setStreaming] = useState(false);
-  const [socketReady, setSocketReady] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const socketRef = useRef<ChatSocket | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Establish WebSocket connection on mount.
-  // A cancelled flag prevents the StrictMode double-invoke dev cycle from
-  // surfacing a spurious "connection failed" toast: when React unmounts the
-  // first effect instance immediately after mount, we close that aborted
-  // socket and ignore its rejection.
-  useEffect(() => {
-    if (!token) return;
-
-    let cancelled = false;
-    const socket = new ChatSocket();
-    socketRef.current = socket;
-
-    setConnecting(true);
-    socket
-      .connect(token)
-      .then(() => {
-        if (cancelled) return;
-        setSocketReady(true);
-        setConnecting(false);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setConnecting(false);
-        setSocketReady(false);
-        toast.error(err.message || 'Failed to connect to chat');
-      });
-
-    return () => {
-      cancelled = true;
-      socket.close();
-      socketRef.current = null;
-    };
-  }, [token]);
+  // Stop any in-flight reply when leaving the page.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = () => {
+  const updateLastReply = (update: (reply: ChatMessage) => ChatMessage) => {
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      return last?.role === 'assistant' ? [...prev.slice(0, -1), update(last)] : prev;
+    });
+  };
+
+  const handleSend = async () => {
     if (!input.trim() || streaming) return;
-    const socket = socketRef.current;
-    if (!socket || !socket.isOpen()) {
-      toast.error('Not connected to chat server');
-      return;
-    }
 
     const userText = input.trim();
     const history = messages.map((m) => ({ role: m.role, content: m.content }));
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     // Append user message + an empty assistant placeholder to stream into
     setMessages((prev) => [
@@ -115,48 +84,26 @@ export default function ChatPage() {
     setInput('');
     setStreaming(true);
 
-    socket.sendMessage(
-      { message: userText, conversationHistory: history },
-      {
-        onChunk: (delta) => {
-          setMessages((prev) => {
-            const next = [...prev];
-            const last = next[next.length - 1];
-            if (last && last.role === 'assistant') {
-              next[next.length - 1] = { ...last, content: last.content + delta };
-            }
-            return next;
-          });
-        },
-        onDone: (timestamp) => {
-          setMessages((prev) => {
-            const next = [...prev];
-            const last = next[next.length - 1];
-            if (last && last.role === 'assistant') {
-              next[next.length - 1] = { ...last, timestamp };
-            }
-            return next;
-          });
-          setStreaming(false);
-          setTimeout(() => inputRef.current?.focus(), 50);
-        },
-        onError: (message) => {
-          toast.error(message || 'Failed to get response');
-          setMessages((prev) => {
-            const next = [...prev];
-            const last = next[next.length - 1];
-            if (last && last.role === 'assistant' && last.content === '') {
-              next[next.length - 1] = {
-                ...last,
-                content: "Sorry, I couldn't process that. Please try again.",
-              };
-            }
-            return next;
-          });
-          setStreaming(false);
-        },
-      }
-    );
+    try {
+      const timestamp = await streamChatMessage(
+        userText,
+        history,
+        (delta) => updateLastReply((reply) => ({ ...reply, content: reply.content + delta })),
+        controller.signal
+      );
+      updateLastReply((reply) => ({ ...reply, timestamp }));
+      setTimeout(() => inputRef.current?.focus(), 50);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      toast.error(err instanceof Error ? err.message : 'Failed to get response');
+      updateLastReply((reply) =>
+        reply.content === ''
+          ? { ...reply, content: "Sorry, I couldn't process that. Please try again." }
+          : reply
+      );
+    } finally {
+      setStreaming(false);
+    }
   };
 
   const suggestions = [
@@ -169,11 +116,7 @@ export default function ChatPage() {
   const isStreamingIntoLast =
     streaming && lastMessage?.role === 'assistant' && lastMessage.content === '';
 
-  const statusText = connecting
-    ? 'Connecting…'
-    : socketReady
-    ? 'Online • Streaming via WebSocket'
-    : 'Disconnected';
+  const statusText = streaming ? 'Typing…' : 'Online';
 
   return (
     <div className="chat-page">
@@ -242,23 +185,17 @@ export default function ChatPage() {
         <input
           ref={inputRef}
           type="text"
-          placeholder={
-            connecting
-              ? 'Connecting…'
-              : socketReady
-              ? 'Ask about your expenses...'
-              : 'Disconnected'
-          }
+          placeholder="Ask about your expenses..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          disabled={connecting || !socketReady || streaming}
+          disabled={streaming}
           id="chat-input"
         />
         <button
           className="send-btn"
           onClick={handleSend}
-          disabled={!input.trim() || !socketReady || streaming}
+          disabled={!input.trim() || streaming}
           id="chat-send-btn"
         >
           <Send size={20} />

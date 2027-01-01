@@ -137,14 +137,52 @@ export async function getTags() {
 }
 
 // Chatbot
-export async function sendChatMessage(
+interface ChatStreamEvent {
+  type: 'chunk' | 'done' | 'error';
+  delta?: string;
+  timestamp?: string;
+  message?: string;
+}
+
+/**
+ * Sends a chat message and streams the reply (newline-delimited JSON).
+ * Calls onChunk for each piece of text; resolves with the reply's timestamp.
+ */
+export async function streamChatMessage(
   message: string,
-  conversationHistory: { role: string; content: string }[]
-) {
-  const res = await fetch(`${API_BASE}/chatbot/chat`, {
+  conversationHistory: { role: string; content: string }[],
+  onChunk: (delta: string) => void,
+  signal?: AbortSignal
+): Promise<string> {
+  const res = await fetch(`${API_BASE}/chatbot/chat/stream`, {
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify({ message, conversationHistory }),
+    signal,
   });
-  return handleResponse<{ success: boolean; data: { message: string; timestamp: string } }>(res);
+  if (!res.ok || !res.body) {
+    await handleResponse(res);
+    throw new Error('Failed to get response');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as ChatStreamEvent;
+      if (event.type === 'chunk' && event.delta) onChunk(event.delta);
+      else if (event.type === 'done') return event.timestamp ?? new Date().toISOString();
+      else if (event.type === 'error') throw new Error(event.message || 'Failed to get response');
+    }
+  }
+  throw new Error('Connection closed before the reply finished');
 }
