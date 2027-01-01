@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { signin, signinAsGuest, signup } from '../services/api';
 import toast from 'react-hot-toast';
 import { Wallet } from 'lucide-react';
+import Footer from '../components/Footer';
 
 export default function LoginPage() {
   const [isSignup, setIsSignup] = useState(false);
@@ -133,6 +134,8 @@ export default function LoginPage() {
             {isSignup ? 'Sign In' : 'Sign Up'}
           </button>
         </p>
+
+        <Footer />
       </div>
     </div>
   );

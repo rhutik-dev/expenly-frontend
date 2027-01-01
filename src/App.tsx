@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import BottomNav from './components/BottomNav';
 import Sidebar from './components/Sidebar';
+import Footer from './components/Footer';
 import GuestBanner from './components/GuestBanner';
 import WelcomeModal from './components/WelcomeModal';
 import LoginPage from './pages/LoginPage';
@@ -59,6 +60,8 @@ function AppLayout() {
             }
           />
         </Routes>
+        {/* The chat fills the screen, and the login page places its own footer */}
+        {showNav && location.pathname !== '/chat' && <Footer />}
       </main>
       {showNav && !isDesktop && <BottomNav />}
       <WelcomeModal />

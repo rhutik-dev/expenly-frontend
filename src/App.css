@@ -386,6 +386,19 @@ body {
   cursor: not-allowed;
 }
 
+.app-footer {
+  padding: 28px 16px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.app-footer a {
+  color: var(--accent-secondary);
+  font-weight: 600;
+}
+
 .guest-banner {
   display: flex;
   align-items: center;
