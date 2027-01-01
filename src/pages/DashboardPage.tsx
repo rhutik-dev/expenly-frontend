@@ -8,6 +8,13 @@ import toast from 'react-hot-toast';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
 
+// `hour` is 0-23 in the user's own timezone
+function getGreeting(hour: number) {
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -132,7 +139,7 @@ export default function DashboardPage() {
     <div className="dashboard-page">
       <div className="dashboard-header">
         <div className="dashboard-greeting">
-          <p className="greeting-label">Good evening,</p>
+          <p className="greeting-label">{getGreeting(now.getHours())},</p>
           <h1 className="greeting-name">{user?.name || 'User'}</h1>
         </div>
         <div className="dashboard-avatar" onClick={() => navigate('/profile')}>
