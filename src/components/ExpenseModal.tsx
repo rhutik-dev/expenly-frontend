@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { Expense, Tag } from '../types';
+import { getCategoryEmoji } from '../utils/categoryEmoji';
 
 interface ExpenseModalProps {
   isOpen: boolean;
@@ -143,7 +144,7 @@ export default function ExpenseModal({ isOpen, onClose, onSave, tags, expense }:
                   } as React.CSSProperties}
                   onClick={() => setSelectedTag(selectedTag === tag.id ? '' : tag.id)}
                 >
-                  {tag.name}
+                  <span aria-hidden>{getCategoryEmoji(tag.name)}</span> {tag.name}
                 </button>
               ))}
             </div>

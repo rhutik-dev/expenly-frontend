@@ -7,6 +7,7 @@ import {
   deleteExpense,
 } from '../services/api';
 import type { Expense, Tag } from '../types';
+import { getCategoryEmoji } from '../utils/categoryEmoji';
 import ExpenseModal from '../components/ExpenseModal';
 import { Plus, Search, Trash2, Edit3 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -180,7 +181,7 @@ export default function ExpensesPage() {
             } as React.CSSProperties}
             onClick={() => setFilterTag(filterTag === tag.id ? '' : tag.id)}
           >
-            {tag.name}
+            <span aria-hidden>{getCategoryEmoji(tag.name)}</span> {tag.name}
           </button>
         ))}
       </div>
@@ -212,8 +213,9 @@ export default function ExpensesPage() {
                   <div
                     className="expense-icon"
                     style={{ backgroundColor: exp.tag?.color || '#6b7280' }}
+                    aria-hidden
                   >
-                    {exp.title.charAt(0).toUpperCase()}
+                    {getCategoryEmoji(exp.tag?.name)}
                   </div>
                   <div className="expense-info">
                     <h4>{exp.title}</h4>

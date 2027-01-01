@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getExpenses } from '../services/api';
 import type { Expense } from '../types';
+import { getCategoryEmoji } from '../utils/categoryEmoji';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -177,7 +178,9 @@ export default function DashboardPage() {
           <div className="category-list">
             {categories.map(([name, { total, color }]) => (
               <div key={name} className="category-item">
-                <div className="category-dot" style={{ backgroundColor: color }} />
+                <div className="category-emoji" style={{ backgroundColor: color }} aria-hidden>
+                  {getCategoryEmoji(name)}
+                </div>
                 <span className="category-name">{name}</span>
                 <span className="category-amount">{formatCurrency(total)}</span>
               </div>
@@ -205,8 +208,9 @@ export default function DashboardPage() {
                 <div
                   className="expense-icon"
                   style={{ backgroundColor: exp.tag?.color || '#6b7280' }}
+                  aria-hidden
                 >
-                  {exp.title.charAt(0).toUpperCase()}
+                  {getCategoryEmoji(exp.tag?.name)}
                 </div>
                 <div className="expense-info">
                   <h4>{exp.title}</h4>
