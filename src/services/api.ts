@@ -1,3 +1,5 @@
+import type { User } from '../types';
+
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5000/api';
 
 function getToken(): string | null {
@@ -43,6 +45,11 @@ export async function signin(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
   return handleResponse<{ success: boolean; message: string; data: any; token: string }>(res);
+}
+
+export async function signinAsGuest() {
+  const res = await fetch(`${API_BASE}/users/guest`, { method: 'POST' });
+  return handleResponse<{ success: boolean; message: string; data: User; token: string }>(res);
 }
 
 // User

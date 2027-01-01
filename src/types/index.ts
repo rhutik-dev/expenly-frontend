@@ -5,6 +5,7 @@ export interface User {
   role: 'USER' | 'ADMIN';
   createdAt: string;
   updatedAt?: string;
+  isGuest?: boolean;
 }
 
 export interface Tag {

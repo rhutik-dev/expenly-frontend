@@ -5,6 +5,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import BottomNav from './components/BottomNav';
 import Sidebar from './components/Sidebar';
+import GuestBanner from './components/GuestBanner';
+import WelcomeModal from './components/WelcomeModal';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ExpensesPage from './pages/ExpensesPage';
@@ -21,6 +23,7 @@ function AppLayout() {
     <div className="app-shell">
       {showNav && isDesktop && <Sidebar />}
       <main className={`app-main ${showNav ? (isDesktop ? 'with-sidebar' : 'with-nav') : ''}`}>
+        {showNav && <GuestBanner />}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
@@ -58,6 +61,7 @@ function AppLayout() {
         </Routes>
       </main>
       {showNav && !isDesktop && <BottomNav />}
+      <WelcomeModal />
       <Toaster
         position="top-center"
         toastOptions={{

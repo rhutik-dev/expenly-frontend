@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { signin, signup } from '../services/api';
+import { signin, signinAsGuest, signup } from '../services/api';
 import toast from 'react-hot-toast';
 import { Wallet } from 'lucide-react';
 
@@ -30,11 +30,25 @@ export default function LoginPage() {
       } else {
         result = await signin(email, password);
       }
-      login(result.data, result.token);
+      login(result.data, result.token, { welcome: isSignup });
       toast.success(result.message);
       navigate('/');
     } catch (err: any) {
       toast.error(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuest = async () => {
+    setLoading(true);
+    try {
+      const result = await signinAsGuest();
+      login(result.data, result.token, { welcome: true });
+      toast.success(result.message);
+      navigate('/');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not enter guest mode');
     } finally {
       setLoading(false);
     }
@@ -102,6 +116,16 @@ export default function LoginPage() {
             )}
           </button>
         </form>
+
+        <button
+          type="button"
+          className="auth-guest-btn"
+          onClick={handleGuest}
+          disabled={loading}
+          id="auth-guest-btn"
+        >
+          Continue as guest
+        </button>
 
         <p className="auth-toggle">
           {isSignup ? 'Already have an account?' : "Don't have an account?"}{' '}
